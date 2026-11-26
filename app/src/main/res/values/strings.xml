@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BTC Price Widget</string>
+    <string name="widget_name">Bitcoin Price (USD)</string>
+    <string name="widget_description">Live Bitcoin (BTC-USD) price from Yahoo Finance with configurable refresh interval.</string>
+    <string name="btc_symbol_glyph">₿</string>
+    <string name="btc_usd_pair">BTC / USD</string>
+    <string name="default_interval_short">1m</string>
+    <string name="cd_refresh_price">Refresh Bitcoin price</string>
+    <string name="cd_widget_settings">Widget refresh settings</string>
+    <string name="widget_preview_price">$96,450.25</string>
+    <string name="widget_preview_change">▲ +$1,350.25 (+1.42%)</string>
+    <string name="widget_source_label">Yahoo Finance</string>
+    <string name="widget_loading">Loading…</string>
+    <string name="widget_no_price">Tap ↻ to load</string>
+    <string name="widget_status_refreshing">Refreshing…</string>
+    <string name="widget_status_offline_cached">Offline · %1$s</string>
+    <string name="widget_status_error">Yahoo Finance error</string>
+    <string name="widget_status_updated">Yahoo · %1$s</string>
+</resources>
