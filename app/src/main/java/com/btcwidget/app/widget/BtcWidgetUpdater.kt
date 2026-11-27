@@ -21,6 +21,8 @@ import com.btcwidget.app.ui.MainActivity
 object BtcWidgetUpdater {
 
     private const val COMPACT_WIDTH_THRESHOLD_DP = 110
+    private const val FULL_WIDTH_THRESHOLD_DP = 215
+    private const val FULL_HEIGHT_THRESHOLD_DP = 115
 
     suspend fun fetchAndUpdateAll(
         context: Context,
@@ -75,13 +77,22 @@ object BtcWidgetUpdater {
         val options = optionsOverride ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
         val minWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 220)
             .coerceAtLeast(40)
+        val minHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 72)
+            .coerceAtLeast(40)
 
         val compactContentWidthDp = if (minWidthDp < COMPACT_WIDTH_THRESHOLD_DP) {
             (minWidthDp - 12).coerceAtLeast(36).toFloat()
         } else {
             60f
         }
-        val fullContentWidthDp = (minWidthDp.coerceAtLeast(140) - 28).coerceAtLeast(112).toFloat()
+        val mediumContentWidthDp = if (minWidthDp in COMPACT_WIDTH_THRESHOLD_DP until FULL_WIDTH_THRESHOLD_DP) {
+            (minWidthDp - 24).coerceAtLeast(96).toFloat()
+        } else {
+            148f
+        }
+        val fullContentWidthDp = (minWidthDp.coerceAtLeast(FULL_WIDTH_THRESHOLD_DP) - 24)
+            .coerceAtLeast(168)
+            .toFloat()
 
         val configPendingIntent = buildConfigPendingIntent(context, appWidgetId)
 
@@ -93,7 +104,7 @@ object BtcWidgetUpdater {
                 contentWidthDp = compactContentWidthDp,
                 configPendingIntent = configPendingIntent,
             )
-            val fullViews = buildFullRemoteViews(
+            val mediumViews = buildStandardRemoteViews(
                 context = context,
                 appWidgetId = appWidgetId,
                 quote = quote,
@@ -101,27 +112,54 @@ object BtcWidgetUpdater {
                 isRefreshing = isRefreshing,
                 intervalMinutes = intervalMinutes,
                 showDecimals = showDecimals,
+                showBottomRow = false,
+                contentWidthDp = mediumContentWidthDp,
+                configPendingIntent = configPendingIntent,
+            )
+            val fullViews = buildStandardRemoteViews(
+                context = context,
+                appWidgetId = appWidgetId,
+                quote = quote,
+                lastError = lastError,
+                isRefreshing = isRefreshing,
+                intervalMinutes = intervalMinutes,
+                showDecimals = showDecimals,
+                showBottomRow = true,
                 contentWidthDp = fullContentWidthDp,
                 configPendingIntent = configPendingIntent,
             )
             val responsiveViews = RemoteViews(
                 mapOf(
                     SizeF(40f, 40f) to compactViews,
-                    SizeF(COMPACT_WIDTH_THRESHOLD_DP.toFloat(), 40f) to fullViews,
+                    SizeF(COMPACT_WIDTH_THRESHOLD_DP.toFloat(), 40f) to mediumViews,
+                    SizeF(FULL_WIDTH_THRESHOLD_DP.toFloat(), 40f) to fullViews,
+                    SizeF(COMPACT_WIDTH_THRESHOLD_DP.toFloat(), FULL_HEIGHT_THRESHOLD_DP.toFloat()) to fullViews,
                 ),
             )
             appWidgetManager.updateAppWidget(appWidgetId, responsiveViews)
         } else {
-            val views = if (minWidthDp < COMPACT_WIDTH_THRESHOLD_DP) {
-                buildCompactRemoteViews(
+            val views = when {
+                minWidthDp < COMPACT_WIDTH_THRESHOLD_DP -> buildCompactRemoteViews(
                     context = context,
                     quote = quote,
                     isRefreshing = isRefreshing,
                     contentWidthDp = compactContentWidthDp,
                     configPendingIntent = configPendingIntent,
                 )
-            } else {
-                buildFullRemoteViews(
+                minWidthDp < FULL_WIDTH_THRESHOLD_DP && minHeightDp < FULL_HEIGHT_THRESHOLD_DP ->
+                    buildStandardRemoteViews(
+                        context = context,
+                        appWidgetId = appWidgetId,
+                        quote = quote,
+                        lastError = lastError,
+                        isRefreshing = isRefreshing,
+                        intervalMinutes = intervalMinutes,
+                        showDecimals = showDecimals,
+                        showBottomRow = false,
+                        contentWidthDp = mediumContentWidthDp,
+                        configPendingIntent = configPendingIntent,
+                    )
+                else -> buildStandardRemoteViews(
                     context = context,
                     appWidgetId = appWidgetId,
                     quote = quote,
@@ -129,6 +167,7 @@ object BtcWidgetUpdater {
                     isRefreshing = isRefreshing,
                     intervalMinutes = intervalMinutes,
                     showDecimals = showDecimals,
+                    showBottomRow = true,
                     contentWidthDp = fullContentWidthDp,
                     configPendingIntent = configPendingIntent,
                 )
@@ -170,7 +209,7 @@ object BtcWidgetUpdater {
         return views
     }
 
-    private fun buildFullRemoteViews(
+    private fun buildStandardRemoteViews(
         context: Context,
         appWidgetId: Int,
         quote: BtcQuote?,
@@ -178,6 +217,7 @@ object BtcWidgetUpdater {
         isRefreshing: Boolean,
         intervalMinutes: Int,
         showDecimals: Boolean,
+        showBottomRow: Boolean,
         contentWidthDp: Float,
         configPendingIntent: PendingIntent,
     ): RemoteViews {
@@ -226,7 +266,7 @@ object BtcWidgetUpdater {
         )
         views.setContentDescription(R.id.iv_interval, PriceFormatter.formatIntervalLong(intervalMinutes))
 
-        // Main Price & 24h Change
+        // Main Price
         if (quote != null) {
             val priceText = PriceFormatter.formatUsdPrice(quote.priceUsd, showDecimals)
             views.setImageViewBitmap(
@@ -242,13 +282,39 @@ object BtcWidgetUpdater {
                 ),
             )
             views.setContentDescription(R.id.iv_price, priceText)
-
-            val changeText = PriceFormatter.formatChange(
-                quote.changeUsd,
-                quote.changePercent,
-                showDecimals,
+        } else {
+            val placeholder = if (isRefreshing) {
+                context.getString(R.string.widget_loading)
+            } else {
+                context.getString(R.string.widget_no_price)
+            }
+            views.setImageViewBitmap(
+                R.id.iv_price,
+                PixeloidTextRenderer.render(
+                    context = context,
+                    text = placeholder,
+                    font = PixeloidFont.SANS_BOLD,
+                    textSizeDp = 20f,
+                    color = primaryColor,
+                    maxWidthDp = contentWidthDp,
+                    minTextSizeDp = 12f,
+                ),
             )
-            if (changeText != null) {
+            views.setContentDescription(R.id.iv_price, placeholder)
+        }
+
+        // Bottom row: 24h change + Yahoo Finance timestamp (hidden at 2x1 so it never clips)
+        if (!showBottomRow) {
+            views.setViewVisibility(R.id.ll_bottom_row, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.ll_bottom_row, View.VISIBLE)
+
+            val changeText = if (quote != null) {
+                PriceFormatter.formatChange(quote.changeUsd, quote.changePercent, showDecimals)
+            } else {
+                null
+            }
+            if (quote != null && changeText != null) {
                 val changeColorRes = when {
                     (quote.changeUsd ?: 0.0) > 0.0 -> R.color.btc_positive
                     (quote.changeUsd ?: 0.0) < 0.0 -> R.color.btc_negative
@@ -272,55 +338,34 @@ object BtcWidgetUpdater {
             } else {
                 views.setViewVisibility(R.id.iv_change, View.GONE)
             }
-        } else {
-            val placeholder = if (isRefreshing) {
-                context.getString(R.string.widget_loading)
-            } else {
-                context.getString(R.string.widget_no_price)
+
+            val statusText = when {
+                isRefreshing -> context.getString(R.string.widget_status_refreshing)
+                lastError != null && quote != null -> {
+                    val time = PriceFormatter.formatClockTime(quote.fetchedAtEpochMs)
+                    context.getString(R.string.widget_status_offline_cached, time)
+                }
+                lastError != null -> context.getString(R.string.widget_status_error)
+                quote != null -> {
+                    val time = PriceFormatter.formatClockTime(quote.fetchedAtEpochMs)
+                    context.getString(R.string.widget_status_updated, time)
+                }
+                else -> context.getString(R.string.widget_source_label)
             }
             views.setImageViewBitmap(
-                R.id.iv_price,
+                R.id.iv_status,
                 PixeloidTextRenderer.render(
                     context = context,
-                    text = placeholder,
-                    font = PixeloidFont.SANS_BOLD,
-                    textSizeDp = 20f,
-                    color = primaryColor,
-                    maxWidthDp = contentWidthDp,
-                    minTextSizeDp = 12f,
+                    text = statusText,
+                    font = PixeloidFont.MONO,
+                    textSizeDp = 9.5f,
+                    color = secondaryColor,
+                    maxWidthDp = (contentWidthDp * 0.45f).coerceAtLeast(64f),
+                    minTextSizeDp = 8f,
                 ),
             )
-            views.setContentDescription(R.id.iv_price, placeholder)
-            views.setViewVisibility(R.id.iv_change, View.GONE)
+            views.setContentDescription(R.id.iv_status, statusText)
         }
-
-        // Footer status in Pixeloid Mono
-        val statusText = when {
-            isRefreshing -> context.getString(R.string.widget_status_refreshing)
-            lastError != null && quote != null -> {
-                val time = PriceFormatter.formatClockTime(quote.fetchedAtEpochMs)
-                context.getString(R.string.widget_status_offline_cached, time)
-            }
-            lastError != null -> context.getString(R.string.widget_status_error)
-            quote != null -> {
-                val time = PriceFormatter.formatClockTime(quote.fetchedAtEpochMs)
-                context.getString(R.string.widget_status_updated, time)
-            }
-            else -> context.getString(R.string.widget_source_label)
-        }
-        views.setImageViewBitmap(
-            R.id.iv_status,
-            PixeloidTextRenderer.render(
-                context = context,
-                text = statusText,
-                font = PixeloidFont.MONO,
-                textSizeDp = 9.5f,
-                color = secondaryColor,
-                maxWidthDp = (contentWidthDp * 0.45f).coerceAtLeast(64f),
-                minTextSizeDp = 8f,
-            ),
-        )
-        views.setContentDescription(R.id.iv_status, statusText)
 
         // Manual refresh button
         val refreshIntent = Intent(context, BtcWidgetProvider::class.java).apply {
