@@ -18,6 +18,14 @@ class BtcWidgetPrefs(context: Context) {
         prefs.edit().putInt(KEY_REFRESH_INTERVAL_MINUTES, clamped).apply()
     }
 
+    fun getShowDecimals(): Boolean {
+        return prefs.getBoolean(KEY_SHOW_DECIMALS, DEFAULT_SHOW_DECIMALS)
+    }
+
+    fun setShowDecimals(showDecimals: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_DECIMALS, showDecimals).apply()
+    }
+
     fun saveQuote(quote: BtcQuote) {
         prefs.edit()
             .putString(KEY_PRICE_USD, quote.priceUsd.toString())
@@ -73,8 +81,10 @@ class BtcWidgetPrefs(context: Context) {
         const val DEFAULT_REFRESH_MINUTES = 1
         const val MIN_REFRESH_MINUTES = 1
         const val MAX_REFRESH_MINUTES = 1440
+        const val DEFAULT_SHOW_DECIMALS = true
 
         private const val KEY_REFRESH_INTERVAL_MINUTES = "refresh_interval_minutes"
+        private const val KEY_SHOW_DECIMALS = "show_decimals"
         private const val KEY_PRICE_USD = "price_usd"
         private const val KEY_PREV_CLOSE_USD = "prev_close_usd"
         private const val KEY_CHANGE_USD = "change_usd"

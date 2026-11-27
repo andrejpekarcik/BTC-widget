@@ -1,5 +1,6 @@
 package com.btcwidget.app.data
 
+import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -12,21 +13,29 @@ object PriceFormatter {
     private val shortTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
     private val detailedTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US)
 
-    fun formatUsdPrice(priceUsd: Double): String {
+    fun formatUsdPrice(priceUsd: Double, showDecimals: Boolean = true): String {
+        val digits = if (showDecimals) 2 else 0
         val format = NumberFormat.getCurrencyInstance(Locale.US).apply {
-            minimumFractionDigits = 2
-            maximumFractionDigits = 2
+            roundingMode = RoundingMode.HALF_UP
+            minimumFractionDigits = digits
+            maximumFractionDigits = digits
         }
         return format.format(priceUsd)
     }
 
-    fun formatChange(changeUsd: Double?, changePercent: Double?): String? {
+    fun formatChange(
+        changeUsd: Double?,
+        changePercent: Double?,
+        showDecimals: Boolean = true,
+    ): String? {
         if (changeUsd == null || changePercent == null) return null
         if (!changeUsd.isFinite() || !changePercent.isFinite()) return null
 
+        val digits = if (showDecimals) 2 else 0
         val usdFormat = NumberFormat.getCurrencyInstance(Locale.US).apply {
-            minimumFractionDigits = 2
-            maximumFractionDigits = 2
+            roundingMode = RoundingMode.HALF_UP
+            minimumFractionDigits = digits
+            maximumFractionDigits = digits
         }
         val absUsd = usdFormat.format(abs(changeUsd))
         val absPct = String.format(Locale.US, "%.2f%%", abs(changePercent))

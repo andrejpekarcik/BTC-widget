@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -58,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -130,8 +134,8 @@ class MainActivity : ComponentActivity() {
                     onRefreshNow = {
                         BtcWidgetUpdater.fetchAndUpdateAll(this@MainActivity, showLoadingState = false)
                     },
-                    onSaveInterval = { intervalMinutes ->
-                        applySettings(prefs, intervalMinutes)
+                    onSaveSettings = { intervalMinutes, showDecimals ->
+                        applySettings(prefs, intervalMinutes, showDecimals)
                     },
                     onOpenExactAlarmSettings = {
                         openExactAlarmPermissionSettings()
@@ -163,8 +167,13 @@ class MainActivity : ComponentActivity() {
         configuringWidgetId = id
     }
 
-    private suspend fun applySettings(prefs: BtcWidgetPrefs, intervalMinutes: Int) {
+    private suspend fun applySettings(
+        prefs: BtcWidgetPrefs,
+        intervalMinutes: Int,
+        showDecimals: Boolean,
+    ) {
         prefs.setRefreshIntervalMinutes(intervalMinutes)
+        prefs.setShowDecimals(showDecimals)
         BtcWidgetUpdater.renderAllWidgets(this)
         BtcWidgetUpdater.fetchAndUpdateAll(this, showLoadingState = false)
 
@@ -207,7 +216,7 @@ private fun BtcConfigScreen(
     exactAlarmsAllowed: Boolean,
     canPinWidget: Boolean,
     onRefreshNow: suspend () -> Result<BtcQuote>,
-    onSaveInterval: suspend (Int) -> Unit,
+    onSaveSettings: suspend (Int, Boolean) -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
     onPinWidget: () -> Unit,
 ) {
@@ -220,6 +229,7 @@ private fun BtcConfigScreen(
     var selectedMinutes by remember { mutableIntStateOf(initialInterval) }
     var customInput by remember { mutableStateOf(initialInterval.toString()) }
     var customError by remember { mutableStateOf<String?>(null) }
+    var showDecimals by remember { mutableStateOf(prefs.getShowDecimals()) }
 
     var quote by remember { mutableStateOf(prefs.getLastQuote()) }
     var lastError by remember { mutableStateOf(prefs.getLastError()) }
@@ -371,7 +381,7 @@ private fun BtcConfigScreen(
 
                     val currentQuote = quote
                     Text(
-                        text = currentQuote?.let { PriceFormatter.formatUsdPrice(it.priceUsd) }
+                        text = currentQuote?.let { PriceFormatter.formatUsdPrice(it.priceUsd, showDecimals) }
                             ?: if (isLoading) "Loading…" else "--",
                         fontFamily = PixeloidSansFamily,
                         fontSize = 30.sp,
@@ -382,6 +392,7 @@ private fun BtcConfigScreen(
                     val changeStr = PriceFormatter.formatChange(
                         currentQuote?.changeUsd,
                         currentQuote?.changePercent,
+                        showDecimals,
                     )
                     if (changeStr != null) {
                         val deltaColor = when {
@@ -509,6 +520,52 @@ private fun BtcConfigScreen(
                 }
             }
 
+            // Display Settings Card
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+                border = BorderStroke(1.dp, BorderDark),
+            ) {
+                val samplePrice = quote?.priceUsd ?: 96450.25
+                val exampleFormatted = PriceFormatter.formatUsdPrice(samplePrice, showDecimals)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = showDecimals,
+                            role = Role.Checkbox,
+                            onValueChange = { showDecimals = it },
+                        )
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Checkbox(
+                        checked = showDecimals,
+                        onCheckedChange = null,
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = BtcOrange,
+                            uncheckedColor = TextSecondary,
+                            checkmarkColor = Color.Black,
+                        ),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Show decimals in price",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary,
+                        )
+                        Text(
+                            text = "Display format: $exampleFormatted",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                        )
+                    }
+                }
+            }
+
             // Android 12+ Exact Alarm Notice (helpful for 1-minute precision)
             if (!exactAlarmsAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Card(
@@ -555,11 +612,12 @@ private fun BtcConfigScreen(
                     }
                     scope.launch {
                         isSaving = true
-                        onSaveInterval(parsed)
+                        onSaveSettings(parsed, showDecimals)
                         isSaving = false
                         if (!isWidgetConfigureMode) {
+                            val decimalsLabel = if (showDecimals) "decimals on" else "decimals off"
                             snackbarHostState.showSnackbar(
-                                "Saved: refreshes ${PriceFormatter.formatIntervalLong(parsed).lowercase()}"
+                                "Saved: ${PriceFormatter.formatIntervalLong(parsed).lowercase()}, $decimalsLabel"
                             )
                         }
                     }
@@ -583,7 +641,7 @@ private fun BtcConfigScreen(
                     Spacer(modifier = Modifier.width(10.dp))
                 }
                 Text(
-                    text = if (isWidgetConfigureMode) "Save & Add Widget" else "Save Refresh Settings",
+                    text = if (isWidgetConfigureMode) "Save & Add Widget" else "Save Widget Settings",
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                 )

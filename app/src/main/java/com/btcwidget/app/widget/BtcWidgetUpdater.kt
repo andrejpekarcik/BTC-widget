@@ -64,6 +64,7 @@ object BtcWidgetUpdater {
         val lastError = prefs.getLastError()
         val isRefreshing = prefs.isRefreshing()
         val intervalMinutes = prefs.getRefreshIntervalMinutes()
+        val showDecimals = prefs.getShowDecimals()
 
         val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
         val minWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 220)
@@ -117,7 +118,7 @@ object BtcWidgetUpdater {
 
         // Main Price & 24h Change
         if (quote != null) {
-            val priceText = PriceFormatter.formatUsdPrice(quote.priceUsd)
+            val priceText = PriceFormatter.formatUsdPrice(quote.priceUsd, showDecimals)
             views.setImageViewBitmap(
                 R.id.iv_price,
                 PixeloidTextRenderer.render(
@@ -132,7 +133,11 @@ object BtcWidgetUpdater {
             )
             views.setContentDescription(R.id.iv_price, priceText)
 
-            val changeText = PriceFormatter.formatChange(quote.changeUsd, quote.changePercent)
+            val changeText = PriceFormatter.formatChange(
+                quote.changeUsd,
+                quote.changePercent,
+                showDecimals,
+            )
             if (changeText != null) {
                 val changeColorRes = when {
                     (quote.changeUsd ?: 0.0) > 0.0 -> R.color.btc_positive
