@@ -9,49 +9,42 @@
     android:paddingHorizontal="14dp"
     android:paddingVertical="10dp">
 
-    <!-- Top header row: BTC icon + symbol + interval pill + action buttons -->
+    <!-- Top header row: BTC badge + Pixeloid pair label + interval pill + action buttons -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tv_btc_badge"
+        <ImageView
+            android:id="@+id/iv_btc_badge"
             android:layout_width="22dp"
             android:layout_height="22dp"
             android:background="@drawable/btc_badge_bg"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:text="@string/btc_symbol_glyph"
-            android:textColor="@color/white"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            android:contentDescription="@string/btc_usd_pair"
+            android:padding="3dp"
+            android:scaleType="fitCenter" />
 
-        <TextView
-            android:id="@+id/tv_pair"
+        <ImageView
+            android:id="@+id/iv_pair"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="16dp"
             android:layout_marginStart="7dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/btc_usd_pair"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:adjustViewBounds="true"
+            android:contentDescription="@string/btc_usd_pair"
+            android:scaleType="fitStart" />
 
-        <TextView
-            android:id="@+id/tv_interval"
+        <ImageView
+            android:id="@+id/iv_interval"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="16dp"
             android:layout_marginStart="6dp"
+            android:adjustViewBounds="true"
             android:background="@drawable/interval_pill_bg"
+            android:contentDescription="@string/default_interval_short"
             android:paddingHorizontal="6dp"
-            android:paddingVertical="1dp"
-            android:text="@string/default_interval_short"
-            android:textColor="@color/btc_orange"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+            android:paddingVertical="2dp"
+            android:scaleType="fitCenter" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -83,25 +76,16 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Main BTC Price in USD -->
-    <TextView
-        android:id="@+id/tv_price"
+    <!-- Main BTC Price in USD rendered in Pixeloid Sans Bold -->
+    <ImageView
+        android:id="@+id/iv_price"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="34dp"
         android:layout_marginTop="4dp"
-        android:autoSizeMaxTextSize="28sp"
-        android:autoSizeMinTextSize="16sp"
-        android:autoSizeStepGranularity="1sp"
-        android:autoSizeTextType="uniform"
-        android:ellipsize="end"
-        android:fontFamily="sans-serif-medium"
-        android:maxLines="1"
-        android:text="@string/widget_preview_price"
-        android:textColor="@color/widget_text_primary"
-        android:textSize="26sp"
-        android:textStyle="bold" />
+        android:contentDescription="@string/widget_preview_price"
+        android:scaleType="fitStart" />
 
-    <!-- Bottom row: 24h change + Yahoo Finance updated timestamp -->
+    <!-- Bottom row: 24h change + Yahoo Finance updated timestamp in Pixeloid Mono -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -109,29 +93,22 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tv_change"
+        <ImageView
+            android:id="@+id/iv_change"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/widget_preview_change"
-            android:textColor="@color/btc_positive"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:layout_height="15dp"
+            android:adjustViewBounds="true"
+            android:contentDescription="@string/widget_preview_change"
+            android:scaleType="fitStart" />
 
-        <TextView
-            android:id="@+id/tv_status"
+        <ImageView
+            android:id="@+id/iv_status"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="14dp"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:gravity="end"
-            android:maxLines="1"
-            android:text="@string/widget_source_label"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="10sp" />
+            android:contentDescription="@string/widget_source_label"
+            android:scaleType="fitEnd" />
     </LinearLayout>
 
 </LinearLayout>

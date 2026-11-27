@@ -58,10 +58,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.btcwidget.app.R
 import com.btcwidget.app.data.BtcQuote
 import com.btcwidget.app.data.BtcWidgetPrefs
 import com.btcwidget.app.data.PriceFormatter
@@ -79,6 +82,15 @@ private val PositiveGreen = Color(0xFF22C55E)
 private val NegativeRed = Color(0xFFEF4444)
 private val TextPrimary = Color(0xFFF8FAFC)
 private val TextSecondary = Color(0xFF94A3B8)
+
+private val PixeloidSansFamily = FontFamily(
+    Font(R.font.pixeloid_sans, FontWeight.Normal),
+    Font(R.font.pixeloid_sans_bold, FontWeight.Bold),
+)
+
+private val PixeloidMonoFamily = FontFamily(
+    Font(R.font.pixeloid_mono, FontWeight.Normal),
+)
 
 private val BtcDarkColors = darkColorScheme(
     primary = BtcOrange,
@@ -256,7 +268,8 @@ private fun BtcConfigScreen(
                     Text(
                         text = "₿",
                         color = Color.White,
-                        fontSize = 24.sp,
+                        fontFamily = PixeloidSansFamily,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -300,7 +313,8 @@ private fun BtcConfigScreen(
                             Text(
                                 text = "BTC / USD",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = PixeloidSansFamily,
+                                fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                             )
                             Surface(
@@ -311,8 +325,9 @@ private fun BtcConfigScreen(
                                     text = PriceFormatter.formatIntervalShort(selectedMinutes),
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                     color = BtcOrange,
+                                    fontFamily = PixeloidMonoFamily,
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.Normal,
                                 )
                             }
                         }
@@ -358,7 +373,8 @@ private fun BtcConfigScreen(
                     Text(
                         text = currentQuote?.let { PriceFormatter.formatUsdPrice(it.priceUsd) }
                             ?: if (isLoading) "Loading…" else "--",
-                        fontSize = 34.sp,
+                        fontFamily = PixeloidSansFamily,
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
                     )
@@ -375,8 +391,8 @@ private fun BtcConfigScreen(
                         }
                         Text(
                             text = changeStr,
+                            fontFamily = PixeloidMonoFamily,
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
                             color = deltaColor,
                         )
                     }
@@ -389,6 +405,7 @@ private fun BtcConfigScreen(
                     }
                     Text(
                         text = footer,
+                        fontFamily = PixeloidMonoFamily,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (lastError != null) NegativeRed else TextSecondary,
                     )

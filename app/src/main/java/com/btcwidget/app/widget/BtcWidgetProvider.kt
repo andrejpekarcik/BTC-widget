@@ -28,6 +28,16 @@ class BtcWidgetProvider : AppWidgetProvider() {
         triggerAsyncFetch(context, showLoadingState = false)
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        BtcWidgetUpdater.renderWidget(context, appWidgetManager, appWidgetId)
+    }
+
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
         BtcRefreshScheduler.cancelScheduledRefresh(context)

@@ -65,25 +65,97 @@ object BtcWidgetUpdater {
         val isRefreshing = prefs.isRefreshing()
         val intervalMinutes = prefs.getRefreshIntervalMinutes()
 
+        val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+        val minWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 220)
+            .coerceAtLeast(140)
+        val contentWidthDp = (minWidthDp - 28).coerceAtLeast(112).toFloat()
+
+        val whiteColor = ContextCompat.getColor(context, R.color.white)
+        val primaryColor = ContextCompat.getColor(context, R.color.widget_text_primary)
+        val secondaryColor = ContextCompat.getColor(context, R.color.widget_text_secondary)
+        val orangeColor = ContextCompat.getColor(context, R.color.btc_orange)
+
         val views = RemoteViews(context.packageName, R.layout.widget_btc_price)
 
-        views.setTextViewText(R.id.tv_interval, PriceFormatter.formatIntervalShort(intervalMinutes))
+        // Header: Bitcoin glyph + pair + interval pill rendered in Pixeloid
+        views.setImageViewBitmap(
+            R.id.iv_btc_badge,
+            PixeloidTextRenderer.render(
+                context = context,
+                text = context.getString(R.string.btc_symbol_glyph),
+                font = PixeloidFont.SANS_BOLD,
+                textSizeDp = 13f,
+                color = whiteColor,
+            ),
+        )
 
+        val pairText = context.getString(R.string.btc_usd_pair)
+        views.setImageViewBitmap(
+            R.id.iv_pair,
+            PixeloidTextRenderer.render(
+                context = context,
+                text = pairText,
+                font = PixeloidFont.SANS_BOLD,
+                textSizeDp = 12f,
+                color = primaryColor,
+            ),
+        )
+        views.setContentDescription(R.id.iv_pair, pairText)
+
+        val intervalText = PriceFormatter.formatIntervalShort(intervalMinutes)
+        views.setImageViewBitmap(
+            R.id.iv_interval,
+            PixeloidTextRenderer.render(
+                context = context,
+                text = intervalText,
+                font = PixeloidFont.MONO,
+                textSizeDp = 10f,
+                color = orangeColor,
+            ),
+        )
+        views.setContentDescription(R.id.iv_interval, PriceFormatter.formatIntervalLong(intervalMinutes))
+
+        // Main Price & 24h Change
         if (quote != null) {
-            views.setTextViewText(R.id.tv_price, PriceFormatter.formatUsdPrice(quote.priceUsd))
+            val priceText = PriceFormatter.formatUsdPrice(quote.priceUsd)
+            views.setImageViewBitmap(
+                R.id.iv_price,
+                PixeloidTextRenderer.render(
+                    context = context,
+                    text = priceText,
+                    font = PixeloidFont.SANS_BOLD,
+                    textSizeDp = 24f,
+                    color = primaryColor,
+                    maxWidthDp = contentWidthDp,
+                    minTextSizeDp = 13f,
+                ),
+            )
+            views.setContentDescription(R.id.iv_price, priceText)
 
             val changeText = PriceFormatter.formatChange(quote.changeUsd, quote.changePercent)
             if (changeText != null) {
-                views.setViewVisibility(R.id.tv_change, View.VISIBLE)
-                views.setTextViewText(R.id.tv_change, changeText)
                 val changeColorRes = when {
                     (quote.changeUsd ?: 0.0) > 0.0 -> R.color.btc_positive
                     (quote.changeUsd ?: 0.0) < 0.0 -> R.color.btc_negative
                     else -> R.color.widget_text_secondary
                 }
-                views.setTextColor(R.id.tv_change, ContextCompat.getColor(context, changeColorRes))
+                val changeColor = ContextCompat.getColor(context, changeColorRes)
+                views.setViewVisibility(R.id.iv_change, View.VISIBLE)
+                views.setImageViewBitmap(
+                    R.id.iv_change,
+                    PixeloidTextRenderer.render(
+                        context = context,
+                        text = changeText,
+                        font = PixeloidFont.MONO,
+                        textSizeDp = 10.5f,
+                        color = changeColor,
+                        maxWidthDp = (contentWidthDp * 0.65f).coerceAtLeast(80f),
+                        minTextSizeDp = 8.5f,
+                    ),
+                )
+                views.setContentDescription(R.id.iv_change, changeText)
             } else {
-                views.setViewVisibility(R.id.tv_change, View.GONE)
+                views.setViewVisibility(R.id.iv_change, View.GONE)
             }
         } else {
             val placeholder = if (isRefreshing) {
@@ -91,10 +163,23 @@ object BtcWidgetUpdater {
             } else {
                 context.getString(R.string.widget_no_price)
             }
-            views.setTextViewText(R.id.tv_price, placeholder)
-            views.setViewVisibility(R.id.tv_change, View.GONE)
+            views.setImageViewBitmap(
+                R.id.iv_price,
+                PixeloidTextRenderer.render(
+                    context = context,
+                    text = placeholder,
+                    font = PixeloidFont.SANS_BOLD,
+                    textSizeDp = 20f,
+                    color = primaryColor,
+                    maxWidthDp = contentWidthDp,
+                    minTextSizeDp = 12f,
+                ),
+            )
+            views.setContentDescription(R.id.iv_price, placeholder)
+            views.setViewVisibility(R.id.iv_change, View.GONE)
         }
 
+        // Footer status in Pixeloid Mono
         val statusText = when {
             isRefreshing -> context.getString(R.string.widget_status_refreshing)
             lastError != null && quote != null -> {
@@ -108,7 +193,19 @@ object BtcWidgetUpdater {
             }
             else -> context.getString(R.string.widget_source_label)
         }
-        views.setTextViewText(R.id.tv_status, statusText)
+        views.setImageViewBitmap(
+            R.id.iv_status,
+            PixeloidTextRenderer.render(
+                context = context,
+                text = statusText,
+                font = PixeloidFont.MONO,
+                textSizeDp = 9.5f,
+                color = secondaryColor,
+                maxWidthDp = (contentWidthDp * 0.45f).coerceAtLeast(64f),
+                minTextSizeDp = 8f,
+            ),
+        )
+        views.setContentDescription(R.id.iv_status, statusText)
 
         // Manual refresh button
         val refreshIntent = Intent(context, BtcWidgetProvider::class.java).apply {
