@@ -1,5 +1,6 @@
 package com.btcwidget.app.data
 
+import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.Instant
@@ -21,6 +22,33 @@ object PriceFormatter {
             maximumFractionDigits = digits
         }
         return format.format(priceUsd)
+    }
+
+    fun formatCompactUsdPrice(priceUsd: Double): String {
+        if (!priceUsd.isFinite()) return "--"
+        val absPrice = abs(priceUsd)
+        val sign = if (priceUsd < 0.0) "-" else ""
+        return when {
+            absPrice >= 999_500.0 -> {
+                val millions = BigDecimal.valueOf(absPrice)
+                    .divide(BigDecimal.valueOf(1_000_000L), 1, RoundingMode.HALF_UP)
+                    .stripTrailingZeros()
+                    .toPlainString()
+                "$sign\$${millions}M"
+            }
+            absPrice >= 999.5 -> {
+                val thousands = BigDecimal.valueOf(absPrice)
+                    .divide(BigDecimal.valueOf(1_000L), 0, RoundingMode.HALF_UP)
+                    .toPlainString()
+                "$sign\$${thousands}k"
+            }
+            else -> {
+                val whole = BigDecimal.valueOf(absPrice)
+                    .setScale(0, RoundingMode.HALF_UP)
+                    .toPlainString()
+                "$sign\$${whole}"
+            }
+        }
     }
 
     fun formatChange(

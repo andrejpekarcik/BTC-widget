@@ -23,6 +23,19 @@ class PriceFormatterTest {
     }
 
     @Test
+    fun formatsCompactUsdPriceForOneByOneWidget() {
+        assertEquals("$61k", PriceFormatter.formatCompactUsdPrice(61_200.0))
+        assertEquals("$62k", PriceFormatter.formatCompactUsdPrice(61_500.0))
+        assertEquals("$96k", PriceFormatter.formatCompactUsdPrice(96_450.25))
+        assertEquals("$100k", PriceFormatter.formatCompactUsdPrice(100_000.0))
+        assertEquals("$950", PriceFormatter.formatCompactUsdPrice(950.4))
+        assertEquals("$1k", PriceFormatter.formatCompactUsdPrice(999.6))
+        assertEquals("$1M", PriceFormatter.formatCompactUsdPrice(999_500.0))
+        assertEquals("$1.3M", PriceFormatter.formatCompactUsdPrice(1_250_000.0))
+        assertEquals("$10M", PriceFormatter.formatCompactUsdPrice(10_000_000.0))
+    }
+
+    @Test
     fun formatsPositiveNegativeZeroAndNullChanges() {
         assertEquals("▲ +$1,350.25 (+1.42%)", PriceFormatter.formatChange(1350.25, 1.42))
         assertEquals("▼ -$420.10 (-0.45%)", PriceFormatter.formatChange(-420.10, -0.45))

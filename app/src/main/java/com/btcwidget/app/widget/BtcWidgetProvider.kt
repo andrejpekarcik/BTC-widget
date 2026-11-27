@@ -35,7 +35,7 @@ class BtcWidgetProvider : AppWidgetProvider() {
         newOptions: android.os.Bundle,
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        BtcWidgetUpdater.renderWidget(context, appWidgetManager, appWidgetId)
+        BtcWidgetUpdater.renderWidget(context, appWidgetManager, appWidgetId, newOptions)
     }
 
     override fun onDisabled(context: Context) {

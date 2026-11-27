@@ -5,6 +5,9 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
@@ -16,6 +19,8 @@ import com.btcwidget.app.data.YahooFinanceClient
 import com.btcwidget.app.ui.MainActivity
 
 object BtcWidgetUpdater {
+
+    private const val COMPACT_WIDTH_THRESHOLD_DP = 110
 
     suspend fun fetchAndUpdateAll(
         context: Context,
@@ -58,6 +63,7 @@ object BtcWidgetUpdater {
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int,
+        optionsOverride: Bundle? = null,
     ) {
         val prefs = BtcWidgetPrefs(context)
         val quote = prefs.getLastQuote()
@@ -66,11 +72,115 @@ object BtcWidgetUpdater {
         val intervalMinutes = prefs.getRefreshIntervalMinutes()
         val showDecimals = prefs.getShowDecimals()
 
-        val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+        val options = optionsOverride ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
         val minWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 220)
-            .coerceAtLeast(140)
-        val contentWidthDp = (minWidthDp - 28).coerceAtLeast(112).toFloat()
+            .coerceAtLeast(40)
 
+        val compactContentWidthDp = if (minWidthDp < COMPACT_WIDTH_THRESHOLD_DP) {
+            (minWidthDp - 12).coerceAtLeast(36).toFloat()
+        } else {
+            60f
+        }
+        val fullContentWidthDp = (minWidthDp.coerceAtLeast(140) - 28).coerceAtLeast(112).toFloat()
+
+        val configPendingIntent = buildConfigPendingIntent(context, appWidgetId)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val compactViews = buildCompactRemoteViews(
+                context = context,
+                quote = quote,
+                isRefreshing = isRefreshing,
+                contentWidthDp = compactContentWidthDp,
+                configPendingIntent = configPendingIntent,
+            )
+            val fullViews = buildFullRemoteViews(
+                context = context,
+                appWidgetId = appWidgetId,
+                quote = quote,
+                lastError = lastError,
+                isRefreshing = isRefreshing,
+                intervalMinutes = intervalMinutes,
+                showDecimals = showDecimals,
+                contentWidthDp = fullContentWidthDp,
+                configPendingIntent = configPendingIntent,
+            )
+            val responsiveViews = RemoteViews(
+                mapOf(
+                    SizeF(40f, 40f) to compactViews,
+                    SizeF(COMPACT_WIDTH_THRESHOLD_DP.toFloat(), 40f) to fullViews,
+                ),
+            )
+            appWidgetManager.updateAppWidget(appWidgetId, responsiveViews)
+        } else {
+            val views = if (minWidthDp < COMPACT_WIDTH_THRESHOLD_DP) {
+                buildCompactRemoteViews(
+                    context = context,
+                    quote = quote,
+                    isRefreshing = isRefreshing,
+                    contentWidthDp = compactContentWidthDp,
+                    configPendingIntent = configPendingIntent,
+                )
+            } else {
+                buildFullRemoteViews(
+                    context = context,
+                    appWidgetId = appWidgetId,
+                    quote = quote,
+                    lastError = lastError,
+                    isRefreshing = isRefreshing,
+                    intervalMinutes = intervalMinutes,
+                    showDecimals = showDecimals,
+                    contentWidthDp = fullContentWidthDp,
+                    configPendingIntent = configPendingIntent,
+                )
+            }
+            appWidgetManager.updateAppWidget(appWidgetId, views)
+        }
+    }
+
+    private fun buildCompactRemoteViews(
+        context: Context,
+        quote: BtcQuote?,
+        isRefreshing: Boolean,
+        contentWidthDp: Float,
+        configPendingIntent: PendingIntent,
+    ): RemoteViews {
+        val primaryColor = ContextCompat.getColor(context, R.color.widget_text_primary)
+        val views = RemoteViews(context.packageName, R.layout.widget_btc_price_compact)
+
+        val compactText = when {
+            quote != null -> PriceFormatter.formatCompactUsdPrice(quote.priceUsd)
+            isRefreshing -> "..."
+            else -> "--"
+        }
+
+        views.setImageViewBitmap(
+            R.id.iv_compact_price,
+            PixeloidTextRenderer.render(
+                context = context,
+                text = compactText,
+                font = PixeloidFont.SANS_BOLD,
+                textSizeDp = 22f,
+                color = primaryColor,
+                maxWidthDp = contentWidthDp,
+                minTextSizeDp = 11f,
+            ),
+        )
+        views.setContentDescription(R.id.iv_compact_price, compactText)
+        views.setOnClickPendingIntent(R.id.widget_compact_root, configPendingIntent)
+        return views
+    }
+
+    private fun buildFullRemoteViews(
+        context: Context,
+        appWidgetId: Int,
+        quote: BtcQuote?,
+        lastError: String?,
+        isRefreshing: Boolean,
+        intervalMinutes: Int,
+        showDecimals: Boolean,
+        contentWidthDp: Float,
+        configPendingIntent: PendingIntent,
+    ): RemoteViews {
         val whiteColor = ContextCompat.getColor(context, R.color.white)
         val primaryColor = ContextCompat.getColor(context, R.color.widget_text_primary)
         val secondaryColor = ContextCompat.getColor(context, R.color.widget_text_secondary)
@@ -226,21 +336,24 @@ object BtcWidgetUpdater {
         views.setOnClickPendingIntent(R.id.btn_refresh, refreshPendingIntent)
 
         // Settings button & widget body tap -> open configuration screen
+        views.setOnClickPendingIntent(R.id.btn_settings, configPendingIntent)
+        views.setOnClickPendingIntent(R.id.widget_root, configPendingIntent)
+
+        return views
+    }
+
+    private fun buildConfigPendingIntent(context: Context, appWidgetId: Int): PendingIntent {
         val configIntent = Intent(context, MainActivity::class.java).apply {
             action = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        val configPendingIntent = PendingIntent.getActivity(
+        return PendingIntent.getActivity(
             context,
             widgetIdRequestCode(appWidgetId, 2),
             configIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        views.setOnClickPendingIntent(R.id.btn_settings, configPendingIntent)
-        views.setOnClickPendingIntent(R.id.widget_root, configPendingIntent)
-
-        appWidgetManager.updateAppWidget(appWidgetId, views)
     }
 
     private fun widgetIdRequestCode(appWidgetId: Int, salt: Int): Int {
