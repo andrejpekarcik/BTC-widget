@@ -8,6 +8,7 @@
     <color name="widget_stroke">#FF262C3B</color>
     <color name="widget_pill_bg">#FF1F2533</color>
     <color name="widget_btn_bg">#FF202636</color>
+    <color name="widget_btc_badge_gray">#FF5C5C5C</color>
     <color name="widget_text_primary">#FFF8FAFC</color>
     <color name="widget_text_secondary">#FF94A3B8</color>
 </resources>
