@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.util.TypedValue
 import androidx.annotation.ColorInt
@@ -18,6 +19,12 @@ enum class PixeloidFont(@FontRes val resId: Int) {
     SANS_BOLD(R.font.pixeloid_sans_bold),
     MONO(R.font.pixeloid_mono),
 }
+
+data class RenderedTextBitmap(
+    val bitmap: Bitmap,
+    val glyphTopPx: Float,
+    val glyphBottomPx: Float,
+)
 
 /**
  * Renders text with bundled Pixeloid TrueType fonts into tight ARGB_8888 bitmaps for RemoteViews.
@@ -37,6 +44,31 @@ object PixeloidTextRenderer {
         maxWidthDp: Float? = null,
         minTextSizeDp: Float = 10f,
     ): Bitmap {
+        return renderWithMetrics(
+            context = context,
+            text = text,
+            font = font,
+            textSizeDp = textSizeDp,
+            color = color,
+            maxWidthDp = maxWidthDp,
+            minTextSizeDp = minTextSizeDp,
+        ).bitmap
+    }
+
+    /**
+     * Renders text and returns the vertical bounds of the reference glyph (default '$') inside
+     * the bitmap so companion graphics (like the sparkline) can match its exact visual height.
+     */
+    fun renderWithMetrics(
+        context: Context,
+        text: String,
+        font: PixeloidFont,
+        textSizeDp: Float,
+        @ColorInt color: Int,
+        maxWidthDp: Float? = null,
+        minTextSizeDp: Float = 10f,
+        referenceGlyph: String = "$",
+    ): RenderedTextBitmap {
         val safeText = text.ifEmpty { " " }
         val metrics = context.resources.displayMetrics
         val typeface = getTypeface(context, font)
@@ -83,7 +115,16 @@ object PixeloidTextRenderer {
         val baseline = padPx - fm.ascent
         canvas.drawText(safeText, padPx.toFloat(), baseline, paint)
 
-        return bitmap
+        val bounds = Rect()
+        paint.getTextBounds(referenceGlyph, 0, referenceGlyph.length, bounds)
+        val glyphTop = (baseline + bounds.top).coerceIn(0f, height.toFloat())
+        val glyphBottom = (baseline + bounds.bottom).coerceIn(glyphTop + 1f, height.toFloat())
+
+        return RenderedTextBitmap(
+            bitmap = bitmap,
+            glyphTopPx = glyphTop,
+            glyphBottomPx = glyphBottom,
+        )
     }
 
     private fun getTypeface(context: Context, font: PixeloidFont): Typeface {

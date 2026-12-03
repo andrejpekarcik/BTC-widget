@@ -46,6 +46,7 @@ class YahooFinanceParserTest {
         assertEquals(1732550400L, quote.marketTimeEpochSec)
         assertEquals(1_732_550_405_000L, quote.fetchedAtEpochMs)
         assertEquals("USD", quote.currency)
+        assertEquals(listOf(96410.50, 96450.25), quote.historyPrices)
     }
 
     @Test

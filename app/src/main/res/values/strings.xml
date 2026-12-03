@@ -8,6 +8,7 @@
     <string name="default_interval_short">1m</string>
     <string name="cd_refresh_price">Refresh Bitcoin price</string>
     <string name="cd_widget_settings">Widget refresh settings</string>
+    <string name="cd_btc_sparkline">Bitcoin 24-hour price chart</string>
     <string name="widget_preview_price">$96,450.25</string>
     <string name="widget_preview_change">▲ +$1,350.25 (+1.42%)</string>
     <string name="widget_source_label">Yahoo Finance</string>

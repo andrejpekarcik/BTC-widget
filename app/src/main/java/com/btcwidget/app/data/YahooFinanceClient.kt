@@ -9,8 +9,8 @@ import java.net.URL
 object YahooFinanceClient {
 
     private val ENDPOINTS = listOf(
-        "https://query2.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=1d&range=1d",
-        "https://query1.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=1d&range=1d",
+        "https://query2.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=15m&range=1d",
+        "https://query1.finance.yahoo.com/v8/finance/chart/BTC-USD?interval=15m&range=1d",
     )
 
     private const val CONNECT_TIMEOUT_MS = 4_000

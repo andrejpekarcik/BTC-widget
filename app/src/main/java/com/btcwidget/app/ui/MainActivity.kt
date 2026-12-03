@@ -10,6 +10,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +61,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -72,6 +79,7 @@ import com.btcwidget.app.R
 import com.btcwidget.app.data.BtcQuote
 import com.btcwidget.app.data.BtcWidgetPrefs
 import com.btcwidget.app.data.PriceFormatter
+import com.btcwidget.app.data.SparklineNormalizer
 import com.btcwidget.app.widget.BtcRefreshScheduler
 import com.btcwidget.app.widget.BtcWidgetProvider
 import com.btcwidget.app.widget.BtcWidgetUpdater
@@ -380,14 +388,39 @@ private fun BtcConfigScreen(
                     }
 
                     val currentQuote = quote
-                    Text(
-                        text = currentQuote?.let { PriceFormatter.formatUsdPrice(it.priceUsd, showDecimals) }
-                            ?: if (isLoading) "Loading…" else "--",
-                        fontFamily = PixeloidSansFamily,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = currentQuote?.let { PriceFormatter.formatUsdPrice(it.priceUsd, showDecimals) }
+                                ?: if (isLoading) "Loading…" else "--",
+                            fontFamily = PixeloidSansFamily,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            maxLines = 1,
+                        )
+
+                        val sparkPoints = currentQuote?.historyPrices.orEmpty()
+                        if (sparkPoints.size >= 2) {
+                            val trendDelta = currentQuote?.changeUsd
+                                ?: (sparkPoints.last() - sparkPoints.first())
+                            val sparkColor = when {
+                                trendDelta > 0.0 -> PositiveGreen
+                                trendDelta < 0.0 -> NegativeRed
+                                else -> TextSecondary
+                            }
+                            PreviewSparkline(
+                                prices = sparkPoints,
+                                lineColor = sparkColor,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(24.dp),
+                            )
+                        }
+                    }
 
                     val changeStr = PriceFormatter.formatChange(
                         currentQuote?.changeUsd,
@@ -665,5 +698,74 @@ private fun BtcConfigScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PreviewSparkline(
+    prices: List<Double>,
+    lineColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val normalized = remember(prices) { SparklineNormalizer.normalize(prices) }
+    if (normalized.size < 2) return
+
+    Canvas(modifier = modifier) {
+        val strokePx = 2.dp.toPx()
+        val dotRadiusPx = 2.5.dp.toPx()
+        val leftX = dotRadiusPx
+        val rightX = (size.width - dotRadiusPx).coerceAtLeast(leftX + 1f)
+        val topY = strokePx
+        val bottomY = (size.height - strokePx).coerceAtLeast(topY + 1f)
+        val drawWidth = rightX - leftX
+        val drawHeight = bottomY - topY
+
+        val linePath = Path()
+        val fillPath = Path()
+        val lastIdx = normalized.lastIndex
+        var endX = leftX
+        var endY = bottomY
+
+        normalized.forEachIndexed { index, value ->
+            val x = leftX + (index.toFloat() / lastIdx) * drawWidth
+            val y = bottomY - value * drawHeight
+            if (index == 0) {
+                linePath.moveTo(x, y)
+                fillPath.moveTo(x, bottomY)
+                fillPath.lineTo(x, y)
+            } else {
+                linePath.lineTo(x, y)
+                fillPath.lineTo(x, y)
+            }
+            if (index == lastIdx) {
+                endX = x
+                endY = y
+            }
+        }
+        fillPath.lineTo(endX, bottomY)
+        fillPath.close()
+
+        drawPath(
+            path = fillPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(lineColor.copy(alpha = 0.25f), Color.Transparent),
+                startY = topY,
+                endY = bottomY,
+            ),
+        )
+        drawPath(
+            path = linePath,
+            color = lineColor,
+            style = Stroke(
+                width = strokePx,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            ),
+        )
+        drawCircle(
+            color = lineColor,
+            radius = dotRadiusPx,
+            center = Offset(endX, endY),
+        )
     }
 }

@@ -27,6 +27,9 @@ class BtcWidgetPrefs(context: Context) {
     }
 
     fun saveQuote(quote: BtcQuote) {
+        val historyEncoded = quote.historyPrices
+            .filter { it.isFinite() && it > 0.0 }
+            .joinToString(",")
         prefs.edit()
             .putString(KEY_PRICE_USD, quote.priceUsd.toString())
             .putString(KEY_PREV_CLOSE_USD, quote.previousCloseUsd?.toString())
@@ -35,6 +38,7 @@ class BtcWidgetPrefs(context: Context) {
             .putLong(KEY_MARKET_TIME_SEC, quote.marketTimeEpochSec ?: -1L)
             .putLong(KEY_FETCHED_AT_MS, quote.fetchedAtEpochMs)
             .putString(KEY_CURRENCY, quote.currency)
+            .putString(KEY_HISTORY_PRICES, historyEncoded)
             .remove(KEY_LAST_ERROR)
             .putBoolean(KEY_IS_REFRESHING, false)
             .apply()
@@ -48,6 +52,10 @@ class BtcWidgetPrefs(context: Context) {
         val marketTime = prefs.getLong(KEY_MARKET_TIME_SEC, -1L).takeIf { it > 0L }
         val fetchedAt = prefs.getLong(KEY_FETCHED_AT_MS, 0L)
         val currency = prefs.getString(KEY_CURRENCY, "USD") ?: "USD"
+        val historyPrices = prefs.getString(KEY_HISTORY_PRICES, null)
+            ?.split(",")
+            ?.mapNotNull { it.toDoubleOrNull()?.takeIf { v -> v.isFinite() && v > 0.0 } }
+            ?: emptyList()
 
         return BtcQuote(
             priceUsd = price,
@@ -57,6 +65,7 @@ class BtcWidgetPrefs(context: Context) {
             marketTimeEpochSec = marketTime,
             fetchedAtEpochMs = fetchedAt,
             currency = currency,
+            historyPrices = historyPrices,
         )
     }
 
@@ -92,6 +101,7 @@ class BtcWidgetPrefs(context: Context) {
         private const val KEY_MARKET_TIME_SEC = "market_time_sec"
         private const val KEY_FETCHED_AT_MS = "fetched_at_ms"
         private const val KEY_CURRENCY = "currency"
+        private const val KEY_HISTORY_PRICES = "history_prices"
         private const val KEY_LAST_ERROR = "last_error"
         private const val KEY_IS_REFRESHING = "is_refreshing"
     }

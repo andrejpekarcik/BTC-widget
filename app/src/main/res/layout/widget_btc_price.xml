@@ -76,14 +76,33 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Main BTC Price in USD rendered in Pixeloid Sans Bold -->
-    <ImageView
-        android:id="@+id/iv_price"
+    <!-- Main BTC Price + optional 24h sparkline (3x1+ / 2x2+) -->
+    <LinearLayout
+        android:id="@+id/ll_price_row"
         android:layout_width="match_parent"
         android:layout_height="30dp"
         android:layout_marginTop="4dp"
-        android:contentDescription="@string/widget_preview_price"
-        android:scaleType="fitStart" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/iv_price"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:contentDescription="@string/widget_preview_price"
+            android:scaleType="fitStart" />
+
+        <ImageView
+            android:id="@+id/iv_sparkline"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:contentDescription="@string/cd_btc_sparkline"
+            android:scaleType="fitEnd"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <!-- Bottom row: 24h change + Yahoo Finance updated timestamp in Pixeloid Mono (hidden at 2x1) -->
     <LinearLayout

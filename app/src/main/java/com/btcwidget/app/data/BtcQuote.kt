@@ -8,4 +8,5 @@ data class BtcQuote(
     val marketTimeEpochSec: Long?,
     val fetchedAtEpochMs: Long,
     val currency: String = "USD",
+    val historyPrices: List<Double> = emptyList(),
 )

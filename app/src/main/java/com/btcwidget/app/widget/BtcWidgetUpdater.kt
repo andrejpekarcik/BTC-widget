@@ -266,22 +266,54 @@ object BtcWidgetUpdater {
         )
         views.setContentDescription(R.id.iv_interval, PriceFormatter.formatIntervalLong(intervalMinutes))
 
-        // Main Price
+        // Main Price & optional 24h sparkline (shown on 3x1+ / 2x2+ alongside bottom row)
         if (quote != null) {
             val priceText = PriceFormatter.formatUsdPrice(quote.priceUsd, showDecimals)
-            views.setImageViewBitmap(
-                R.id.iv_price,
-                PixeloidTextRenderer.render(
-                    context = context,
-                    text = priceText,
-                    font = PixeloidFont.SANS_BOLD,
-                    textSizeDp = 24f,
-                    color = primaryColor,
-                    maxWidthDp = contentWidthDp,
-                    minTextSizeDp = 13f,
-                ),
+            val willShowSparkline = showBottomRow && quote.historyPrices.size >= 2
+            val priceMaxWidthDp = if (willShowSparkline) {
+                ((contentWidthDp - 8f) * 0.5f).coerceAtLeast(72f)
+            } else {
+                contentWidthDp
+            }
+
+            val renderedPrice = PixeloidTextRenderer.renderWithMetrics(
+                context = context,
+                text = priceText,
+                font = PixeloidFont.SANS_BOLD,
+                textSizeDp = 24f,
+                color = primaryColor,
+                maxWidthDp = priceMaxWidthDp,
+                minTextSizeDp = 12f,
             )
+            views.setImageViewBitmap(R.id.iv_price, renderedPrice.bitmap)
             views.setContentDescription(R.id.iv_price, priceText)
+
+            if (willShowSparkline) {
+                val trendDelta = quote.changeUsd
+                    ?: (quote.historyPrices.last() - quote.historyPrices.first())
+                val sparkColorRes = when {
+                    trendDelta > 0.0 -> R.color.btc_positive
+                    trendDelta < 0.0 -> R.color.btc_negative
+                    else -> R.color.widget_text_secondary
+                }
+                val sparkBitmap = SparklineRenderer.render(
+                    context = context,
+                    prices = quote.historyPrices,
+                    widthPx = renderedPrice.bitmap.width,
+                    totalHeightPx = renderedPrice.bitmap.height,
+                    drawTopPx = renderedPrice.glyphTopPx,
+                    drawBottomPx = renderedPrice.glyphBottomPx,
+                    lineColor = ContextCompat.getColor(context, sparkColorRes),
+                )
+                if (sparkBitmap != null) {
+                    views.setViewVisibility(R.id.iv_sparkline, View.VISIBLE)
+                    views.setImageViewBitmap(R.id.iv_sparkline, sparkBitmap)
+                } else {
+                    views.setViewVisibility(R.id.iv_sparkline, View.GONE)
+                }
+            } else {
+                views.setViewVisibility(R.id.iv_sparkline, View.GONE)
+            }
         } else {
             val placeholder = if (isRefreshing) {
                 context.getString(R.string.widget_loading)
@@ -301,6 +333,7 @@ object BtcWidgetUpdater {
                 ),
             )
             views.setContentDescription(R.id.iv_price, placeholder)
+            views.setViewVisibility(R.id.iv_sparkline, View.GONE)
         }
 
         // Bottom row: 24h change + Yahoo Finance timestamp (hidden at 2x1 so it never clips)

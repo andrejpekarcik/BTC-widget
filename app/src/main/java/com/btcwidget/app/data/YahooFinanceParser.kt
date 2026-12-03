@@ -58,12 +58,20 @@ object YahooFinanceParser {
         val meta = firstResult.optJSONObject("meta")
             ?: throw IllegalArgumentException("Missing 'meta' object in Yahoo Finance chart result")
 
+        val closeHistory = extractCloseHistory(firstResult)
+
         val regularPrice = meta.optDouble("regularMarketPrice", Double.NaN)
         val priceUsd = if (regularPrice.isFinite() && regularPrice > 0.0) {
             regularPrice
         } else {
-            extractLatestClose(firstResult)
+            closeHistory.lastOrNull()
                 ?: throw IllegalArgumentException("Missing valid regularMarketPrice in Yahoo Finance response")
+        }
+
+        val historyPrices = when {
+            closeHistory.isEmpty() -> emptyList()
+            closeHistory.last() != priceUsd -> closeHistory + priceUsd
+            else -> closeHistory
         }
 
         val prevCloseCandidate = meta.optDouble("previousClose", Double.NaN)
@@ -94,23 +102,25 @@ object YahooFinanceParser {
             marketTimeEpochSec = marketTimeEpochSec,
             fetchedAtEpochMs = fetchedAtEpochMs,
             currency = currency,
+            historyPrices = historyPrices,
         )
     }
 
-    private fun extractLatestClose(result: JSONObject): Double? {
-        val indicators = result.optJSONObject("indicators") ?: return null
-        val quotes = indicators.optJSONArray("quote") ?: return null
-        if (quotes.length() == 0) return null
-        val quote0 = quotes.optJSONObject(0) ?: return null
-        val closes = quote0.optJSONArray("close") ?: return null
-        for (i in closes.length() - 1 downTo 0) {
+    private fun extractCloseHistory(result: JSONObject): List<Double> {
+        val indicators = result.optJSONObject("indicators") ?: return emptyList()
+        val quotes = indicators.optJSONArray("quote") ?: return emptyList()
+        if (quotes.length() == 0) return emptyList()
+        val quote0 = quotes.optJSONObject(0) ?: return emptyList()
+        val closes = quote0.optJSONArray("close") ?: return emptyList()
+        val values = ArrayList<Double>(closes.length())
+        for (i in 0 until closes.length()) {
             if (!closes.isNull(i)) {
                 val value = closes.optDouble(i, Double.NaN)
                 if (value.isFinite() && value > 0.0) {
-                    return value
+                    values.add(value)
                 }
             }
         }
-        return null
+        return values
     }
 }
